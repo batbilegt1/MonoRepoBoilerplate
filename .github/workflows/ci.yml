@@ -9,7 +9,7 @@ env:
   # Dummy values so `prisma generate` and Next.js's build-time env validation
   # succeed without a real database - no live infra is needed to lint/
   # typecheck/test/build this boilerplate.
-  DATABASE_URL: 'prisma+postgres://accelerate.prisma-data.net/?api_key=ci-placeholder'
+  DATABASE_URL: 'postgresql://app:app_password@localhost:5432/myapp?schema=public'
   DIRECT_URL: 'postgresql://user:password@localhost:5432/db?sslmode=disable'
   CORS_ORIGIN: 'http://localhost:3000'
   NEXT_PUBLIC_API_URL: 'http://localhost:4000'

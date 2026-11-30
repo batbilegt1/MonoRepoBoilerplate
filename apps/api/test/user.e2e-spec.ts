@@ -15,7 +15,7 @@ type FakeUser = {
 
 /**
  * In-memory stand-in for PrismaService so this e2e suite runs without a
- * real Prisma Postgres connection - useful for CI. Swap in the real
+ * real PostgreSQL connection - useful for CI. Swap in the real
  * PrismaService (and a test database) once one is available.
  */
 class InMemoryPrismaService {

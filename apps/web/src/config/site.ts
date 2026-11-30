@@ -5,5 +5,5 @@
  */
 export const siteConfig = {
   name: 'Monorepo Boilerplate',
-  description: 'Next.js + NestJS + Prisma Postgres monorepo boilerplate',
+  description: 'Next.js + NestJS + PostgreSQL monorepo boilerplate',
 } as const;

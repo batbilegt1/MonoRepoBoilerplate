@@ -1,50 +1,137 @@
 # @repo/database
 
-Shared Prisma schema, migrations, and a singleton Prisma Client extended with [Prisma Accelerate](https://www.prisma.io/docs/accelerate), reused by both `apps/api` and (if ever needed) `apps/web`.
+Shared Prisma schema, migrations, and a singleton Prisma Client, reused by `apps/api` and (if ever needed) `apps/web`.
 
-## Why Prisma Postgres + Accelerate
+## Database architecture
 
-This project uses **Prisma Postgres**, Prisma's managed cloud Postgres, instead of a local/Dockerized database. There is nothing to start locally - you connect to a real, hosted database from day one, in every environment (dev, CI, prod).
+This project uses **PostgreSQL** as its database and **Prisma ORM** to interact with it.
 
-Prisma Postgres is accessed through **Accelerate**, Prisma's connection-pooling/caching proxy, via a `prisma+postgres://` connection string. `src/client.ts` wraps `PrismaClient` with the `@prisma/extension-accelerate` extension and exports a single, process-wide singleton (`prisma`) so every app shares one client instead of exhausting connections.
+For local development, PostgreSQL runs in Docker using the repository-root `compose.yaml` file. Docker Compose manages the database container and a named volume so your data persists even when the container is stopped or recreated.
 
-## Getting a database
+The database package uses the standard `PrismaClient` without Prisma Accelerate or any external database proxy.
 
-You need a Prisma Postgres database before anything here will actually connect. Either:
+The shared client in `src/client.ts` exports a single, process-wide Prisma Client instance. This prevents unnecessary database connections when the application reloads during development.
 
-1. Run `npx prisma init --db` from this directory (`packages/database`) - it provisions a database on the Prisma Data Platform (browser login required) and prints connection strings, **or**
-2. Create one from the [Prisma Postgres dashboard](https://console.prisma.io).
+## Getting started
 
-Then set, in the **repo root** `.env` (see `.env.example`):
+### 1. Start PostgreSQL
 
-- `DATABASE_URL` - the Accelerate connection string (`prisma+postgres://accelerate.prisma-data.net/?api_key=...`). Used by `PrismaClient` at runtime.
-- `DIRECT_URL` - a direct, non-pooled `postgresql://...` connection string. Used only by the Prisma CLI for migrations/introspection, which cannot go through the Accelerate proxy.
+From the repository root:
+
+```bash
+docker compose up -d
+```
+
+Check that the database is running:
+
+```bash
+docker compose ps
+```
+
+### 2. Configure environment variables
+
+Set the following values in the **repository-root** `.env` file:
+
+```env
+DATABASE_URL="postgresql://app:app_password@localhost:5432/myapp?schema=public"
+DIRECT_URL="postgresql://app:app_password@localhost:5432/myapp?schema=public"
+```
+
+- `DATABASE_URL` - PostgreSQL connection string used by Prisma Client at runtime.
+- `DIRECT_URL` - Direct PostgreSQL connection used by Prisma CLI for migrations and introspection.
+
+Both URLs point to the same local database during development.
+
+### 3. Generate Prisma Client
+
+```bash
+pnpm --filter @repo/database db:generate
+```
+
+### 4. Run database migrations
+
+```bash
+pnpm --filter @repo/database db:migrate
+```
+
+This applies pending migrations and keeps the database schema synchronized with `schema.prisma`.
 
 ## Schema
 
-One model, `User` (`id`, `email`, `name`, `createdAt`, `updatedAt`), mapped to a `users` table - see `prisma/schema.prisma`.
+The database schema is defined in `prisma/schema.prisma`.
+
+Currently, it contains one model:
+
+**User**
+
+- `id`
+- `email`
+- `name`
+- `createdAt`
+- `updatedAt`
+
+The model maps to the PostgreSQL `users` table.
 
 ## Scripts
 
-Run from the repo root with `pnpm --filter database <script>`, or `cd packages/database`:
+Run from the repository root using `pnpm --filter @repo/database <script>`.
 
-| Script        | What it does                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `db:generate` | Regenerates the Prisma Client from `schema.prisma`.                                                               |
-| `db:migrate`  | Runs `prisma migrate dev` against `DIRECT_URL` (creates a migration if the schema changed, applies pending ones). |
-| `db:deploy`   | Runs `prisma migrate deploy` - applies pending migrations without prompting (CI/production).                      |
-| `db:push`     | Pushes the schema directly without creating a migration (prototyping only).                                       |
-| `db:studio`   | Opens Prisma Studio against your database.                                                                        |
-| `build`       | `prisma generate` then compiles `src/` to `dist/` with `tsc`.                                                     |
+| Script        | Description                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `db:generate` | Generates Prisma Client from `schema.prisma`.                                                             |
+| `db:migrate`  | Runs `prisma migrate dev` and applies pending migrations.                                                 |
+| `db:deploy`   | Runs `prisma migrate deploy` without creating new migrations. Intended for CI and production deployments. |
+| `db:push`     | Pushes schema changes directly without creating migration files. Useful for prototyping only.             |
+| `db:studio`   | Opens Prisma Studio to inspect and manage database records.                                               |
+| `build`       | Generates Prisma Client and compiles `src/` to `dist/` using TypeScript.                                  |
 
-`db:migrate` / `db:deploy` / `db:push` / `db:studio` load environment variables from the repo-root `.env` via `dotenv-cli`, so you only ever need one `.env` file.
+Database commands load environment variables from the repository-root `.env` file through `dotenv-cli`. You only need one `.env` file for the monorepo.
 
 ## Usage from an app
 
-```ts
-import { prisma, type User } from '@repo/database';
+Import the shared Prisma Client from `@repo/database`:
 
-const users: User[] = await prisma.user.findMany();
+```ts
+import { prisma } from '@repo/database';
+
+const users = await prisma.user.findMany();
 ```
 
-Never instantiate `PrismaClient` directly in an app - always import the shared `prisma` singleton from this package.
+Never instantiate `PrismaClient` directly inside an application. Always use the shared `prisma` singleton from this package.
+
+## Data persistence
+
+PostgreSQL data is stored in a Docker named volume.
+
+Useful commands:
+
+```bash
+# Start the database
+docker compose up -d
+
+# Stop containers (database data is preserved)
+docker compose down
+
+# Restart the database
+docker compose restart postgres
+
+# Open PostgreSQL shell
+docker exec -it monorepo-postgres psql -U app -d myapp
+
+# View database logs
+docker compose logs -f postgres
+```
+
+**Warning:** The following command permanently deletes the database volume and its data:
+
+```bash
+docker compose down -v
+```
+
+## Production
+
+For production, use a managed PostgreSQL service such as AWS RDS or another PostgreSQL-compatible provider.
+
+Set `DATABASE_URL` and `DIRECT_URL` to the production database connection strings through your deployment environment or secrets manager. Do not commit database credentials or production secrets to Git.
+
+The application can continue using Prisma Client without changing its database access logic when moving from local PostgreSQL to a managed PostgreSQL instance.

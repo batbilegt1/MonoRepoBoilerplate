@@ -24,8 +24,7 @@
     "db:studio": "dotenv -e ../../.env -- prisma studio"
   },
   "dependencies": {
-    "@prisma/client": "6.19.3",
-    "@prisma/extension-accelerate": "^3.0.1"
+    "@prisma/client": "6.19.3"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

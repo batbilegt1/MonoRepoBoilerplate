@@ -1,197 +1,363 @@
 # Monorepo Boilerplate
 
-Production-ready starting point for full-stack TypeScript projects: **pnpm workspaces + Turborepo**, a **NestJS** API, a **Next.js** (App Router) frontend, and **Prisma Postgres** (Prisma's managed cloud database) shared through a workspace package.
+A full-stack TypeScript monorepo built with **pnpm workspaces + Turborepo**, featuring a **NestJS** backend, a **Next.js** frontend, and **PostgreSQL** managed through Prisma ORM.
 
-Every layer ships one real, working example wired end to end -a `User` model, full CRUD in the API, and a page that lists and creates users from the frontend -so you can clone this and start extending immediately.
+The project provides a working end-to-end example: a `User` model, complete CRUD operations in the API, and a frontend page that lists and creates users. It is designed as a maintainable foundation for building and extending real-world applications.
 
 ## Stack
 
-| Concern       | Choice                                                            |
-| ------------- | ----------------------------------------------------------------- |
-| Monorepo      | pnpm workspaces + Turborepo 2                                     |
-| Backend       | NestJS 11 (TypeScript)                                            |
-| Frontend      | Next.js 16 (App Router) + React 19                                |
-| Database      | Prisma Postgres (managed cloud) via Prisma Accelerate             |
-| ORM           | Prisma 6, shared via `@repo/database`                             |
-| Styling       | Tailwind CSS v4 + shadcn/ui (`cn()` via clsx + tailwind-merge)    |
-| Validation    | Zod (env vars, server actions), class-validator (NestJS DTOs)     |
-| Lint / Format | ESLint 9 flat config + Prettier, shared via `@repo/eslint-config` |
-| Git hooks     | Husky + lint-staged + commitlint (conventional commits)           |
-| Testing       | Jest (API, idiomatic for Nest) + Vitest (web)                     |
-| CI            | GitHub Actions: install → lint → typecheck → test → build         |
+| Concern       | Technology                            |
+| ------------- | ------------------------------------- |
+| Monorepo      | pnpm workspaces + Turborepo 2         |
+| Backend       | NestJS 11 + TypeScript                |
+| Frontend      | Next.js 16 (App Router) + React 19    |
+| Database      | PostgreSQL 17 (Docker)                |
+| ORM           | Prisma 6, shared via `@repo/database` |
+| Styling       | Tailwind CSS v4 + shadcn/ui           |
+| Validation    | Zod, class-validator                  |
+| Lint / Format | ESLint 9 + Prettier                   |
+| Git hooks     | Husky + lint-staged + commitlint      |
+| Testing       | Jest (API) + Vitest (web)             |
+| CI            | GitHub Actions                        |
 
 ## Starting a new project from this template
 
-This repo is a **GitHub template repository** - click **"Use this template"** rather than `git clone`, so your new project starts with clean history and no remote pointing back here. (`npx degit <owner>/<repo> my-project` does the same from the CLI.)
+This repository is intended to be used as a **GitHub template repository**.
 
-Then:
+Click **Use this template** on GitHub to create a new repository with clean Git history.
 
-1. **Rename.** Edit `name` in [`apps/web/src/config/site.ts`](apps/web/src/config/site.ts) - that's the only user-facing name. The root `package.json` `name` is `private` and never published, so it can stay as-is.
-2. **Reset the schema** if your domain isn't users. The template ships a migration that creates a `users` table:
+Alternatively, use:
 
-   ```bash
-   rm -rf packages/database/prisma/migrations
-   # edit packages/database/prisma/schema.prisma, then:
-   pnpm --filter @repo/database db:migrate
-   ```
+```bash
+npx degit <owner>/<repo> my-project
+cd my-project
+```
 
-   Skip this if you want `User` as a starting point - the existing migration applies cleanly to a fresh database.
+After creating your project:
 
-3. **Delete or adapt the example feature.** `apps/api/src/modules/user/` and `apps/web/src/features/users/` exist as a working reference. Keep them while you find your footing, then replace them.
-4. Follow **Setup** below.
+1. **Rename the application.** Update the site name and description in `apps/web/src/config/site.ts`.
 
-Dependencies are kept current by [Renovate](renovate.json), which opens grouped PRs that CI verifies - so a template pulled months from now isn't far behind. Two version holds are encoded there deliberately (ESLint pinned to 9 until `eslint-plugin-react` supports 10; TypeScript pinned below 6 until `typescript-eslint` does). Renovate requires installing its GitHub App once on the repo; swap in `.github/dependabot.yml` if you'd rather not.
+2. **Customize the database schema.** The template currently includes a `User` model and an initial migration. If your application has a different domain model, update `packages/database/prisma/schema.prisma` and create a new migration.
+
+3. **Adapt the example feature.** The user CRUD implementation in `apps/api/src/modules/user/` and `apps/web/src/features/users/` serves as a reference. Keep it while developing, then replace or extend it.
+
+4. **Configure the environment and start developing.** Follow the setup instructions below.
+
+If you want to completely reset the migration history for a new project, remove the existing migration directory before creating your first migration:
+
+```bash
+rm -rf packages/database/prisma/migrations
+```
+
+Only do this when starting with a fresh database. Do not delete migration history from an application that already has important data.
+
+Dependencies are maintained by [Renovate](renovate.json), which opens grouped dependency update PRs for CI to verify. Renovate requires installing its GitHub App on your repository.
 
 ## Prerequisites
 
-- **Node.js 22+** (`.nvmrc` pins 22)
-- **pnpm 9+** (`npm i -g pnpm`, or `corepack enable`)
-- **A Prisma Postgres database** -there is no local database and **no Docker required**.
+- **Node.js 22+**
+- **pnpm 9+**
+- **Docker Engine** and **Docker Compose**
 
 ## Setup
 
-**1. Create a Prisma Postgres database.** Either run:
+### 1. Clone the repository
 
 ```bash
-cd packages/database
-npx prisma init --db     # provisions a database (browser login) and prints connection strings
+git clone <repository-url>
+cd MonoRepoBoilerplate
 ```
 
-…or create one from the [Prisma Postgres dashboard](https://console.prisma.io). For a throwaway database with no sign-up, `npx create-db@latest` also works.
+### 2. Configure environment variables
 
-**2. Configure environment variables.**
+Copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in:
+Configure the root `.env` file:
 
-- `DATABASE_URL` -the Accelerate connection string (`prisma+postgres://accelerate.prisma-data.net/?api_key=…`), used by `PrismaClient` at runtime.
-- `DIRECT_URL` -a direct `postgresql://…` connection string, used **only** by the Prisma CLI for migrations (these cannot run through the Accelerate proxy).
+```env
+DATABASE_URL="postgresql://app:app_password@localhost:5432/myapp?schema=public"
+DIRECT_URL="postgresql://app:app_password@localhost:5432/myapp?schema=public"
 
-One root `.env` serves the whole monorepo; both apps load it via `dotenv-cli`.
+PORT="4000"
+CORS_ORIGIN="http://localhost:3000"
+NEXT_PUBLIC_API_URL="http://localhost:4000"
+```
 
-> Do **not** set `NODE_ENV` in `.env`. Each tool sets it itself, and forcing a value breaks `next build`.
+- `DATABASE_URL` - PostgreSQL connection used by Prisma Client at runtime.
+- `DIRECT_URL` - Direct PostgreSQL connection used by Prisma CLI for migrations and introspection.
+- `PORT` - NestJS API port.
+- `CORS_ORIGIN` - Allowed frontend origin.
+- `NEXT_PUBLIC_API_URL` - API URL used by the frontend.
 
-**3. Install and run.**
+Both database URLs point to the same local PostgreSQL database during development.
+
+One root `.env` file serves the entire monorepo.
+
+**Important:** Do not commit `.env` or production credentials to Git. The example credentials above are for local development only.
+
+Do not set `NODE_ENV` in `.env`. Each tool manages its own environment.
+
+### 3. Install dependencies
 
 ```bash
 pnpm install
-pnpm --filter @repo/database db:migrate   # apply the initial migration to your database
+```
+
+### 4. Start PostgreSQL
+
+Start the local PostgreSQL container:
+
+```bash
+docker compose up -d
+```
+
+Verify that the database is running:
+
+```bash
+docker compose ps
+```
+
+The database is available at `localhost:5432`.
+
+### 5. Initialize the database
+
+Generate Prisma Client:
+
+```bash
+pnpm --filter @repo/database db:generate
+```
+
+Apply the existing migrations:
+
+```bash
+pnpm --filter @repo/database db:migrate
+```
+
+### 6. Start the applications
+
+```bash
 pnpm dev
 ```
 
-- Web → <http://localhost:3000>
-- API → <http://localhost:4000>
-- Swagger → <http://localhost:4000/api/docs>
+The applications are available at:
+
+| Service          | URL                            |
+| ---------------- | ------------------------------ |
+| Frontend         | http://localhost:3000          |
+| Backend API      | http://localhost:4000          |
+| Swagger API Docs | http://localhost:4000/api/docs |
+| PostgreSQL       | localhost:5432                 |
 
 ## Project structure
 
-```
+```text
 apps/
-  api/                NestJS API
+  api/                        NestJS backend
     src/
-      common/         guards, interceptors, filters, decorators, pipes
-      config/         Zod env schema + ConfigModule
-      modules/user/   feature module: controller, service, dto/, entities/
-      prisma/         PrismaModule/PrismaService -the only place the client is touched
-      main.ts         bootstrap only: pipes, CORS, Swagger
-    test/             supertest e2e (Prisma faked in-memory, runs without a DB)
-  web/                Next.js App Router frontend
-    app/              routes only: layout, page, loading, error, globals.css
+      common/                 Guards, interceptors, filters, decorators, pipes
+      config/                 Zod environment schema + ConfigModule
+      modules/user/           User feature module
+        controller
+        service
+        dto/
+        entities/
+      prisma/                 PrismaModule and PrismaService
+      main.ts                 Application bootstrap
+    test/                     API end-to-end tests
+
+  web/                        Next.js frontend
+    app/                      App Router pages and layouts
     src/
-      components/ui/  shadcn primitives (Button, Card, Input, Label)
-      components/     shared non-primitive components
-      features/users/ feature components, server actions, API calls, types
-      lib/            cn() helper, API client wrapper
-      hooks/          shared React hooks
-      types/          shared types (ApiError)
-      config/         site name/description - the one place to rename
-      env.ts          Zod-validated frontend env
+      components/ui/          shadcn/ui primitives
+      components/             Shared components
+      features/users/         User feature components and API integration
+      lib/                    Shared utilities and API client
+      hooks/                  React hooks
+      types/                  Shared frontend types
+      config/                 Site name and description
+      env.ts                  Zod-validated frontend environment
+
 packages/
-  database/           Prisma schema, migrations, Accelerate-extended client singleton
-  eslint-config/      shared flat ESLint config (base / nest / next)
-  tsconfig/           shared tsconfigs (base / nestjs / nextjs)
-.github/workflows/    CI
-turbo.json            task pipeline
+  database/                   Prisma schema, migrations, shared client
+  eslint-config/              Shared ESLint configuration
+  tsconfig/                   Shared TypeScript configurations
+
+.github/
+  workflows/                  GitHub Actions CI
+
+compose.yaml                  Local PostgreSQL infrastructure
+turbo.json                    Turborepo task pipeline
+pnpm-workspace.yaml           Workspace configuration
+package.json                  Root scripts and dependencies
 ```
 
-Each package has its own `README.md` explaining what lives there.
+Each package has its own `README.md` explaining its responsibilities.
 
 ## Scripts
 
-Run from the repo root:
+Run these commands from the repository root.
 
-| Command             | What it does                             |
-| ------------------- | ---------------------------------------- |
-| `pnpm dev`          | Runs API + web in parallel (Turborepo)   |
-| `pnpm build`        | Builds every package in dependency order |
-| `pnpm lint`         | ESLint across all packages               |
-| `pnpm typecheck`    | `tsc --noEmit` across all packages       |
-| `pnpm test`         | Jest (API) + Vitest (web)                |
-| `pnpm format`       | Prettier write                           |
-| `pnpm format:check` | Prettier check (what CI runs)            |
+| Command             | Description                             |
+| ------------------- | --------------------------------------- |
+| `pnpm dev`          | Starts API and frontend in parallel     |
+| `pnpm build`        | Builds all packages in dependency order |
+| `pnpm lint`         | Runs ESLint across the monorepo         |
+| `pnpm typecheck`    | Runs TypeScript checks                  |
+| `pnpm test`         | Runs API and frontend tests             |
+| `pnpm format`       | Formats files with Prettier             |
+| `pnpm format:check` | Checks formatting                       |
 
-Target one package with `--filter`, e.g. `pnpm --filter api dev`, `pnpm --filter web test`.
-
-## Database migrations
+Target a specific workspace using `--filter`:
 
 ```bash
-pnpm --filter @repo/database db:migrate    # create + apply a migration in development
-pnpm --filter @repo/database db:deploy     # apply pending migrations (CI/production)
-pnpm --filter @repo/database db:generate   # regenerate the Prisma Client
-pnpm --filter @repo/database db:studio     # open Prisma Studio
+pnpm --filter @repo/api dev
+pnpm --filter @repo/web dev
+pnpm --filter @repo/database build
 ```
 
-Migrations run against `DIRECT_URL`; the app queries through `DATABASE_URL` (Accelerate). See [`packages/database/README.md`](packages/database/README.md).
+## Database management
 
-## Adding a new shared package
+PostgreSQL runs locally in Docker. Prisma manages the schema, migrations, and database queries.
 
-Use Turborepo's built-in generator - it scaffolds the workspace, copies an existing package as a starting point, and wires up dependencies:
+### Prisma commands
+
+```bash
+# Generate Prisma Client
+pnpm --filter @repo/database db:generate
+
+# Create and apply a migration
+pnpm --filter @repo/database db:migrate
+
+# Apply existing migrations (CI/production)
+pnpm --filter @repo/database db:deploy
+
+# Push schema changes without creating a migration
+pnpm --filter @repo/database db:push
+
+# Open Prisma Studio
+pnpm --filter @repo/database db:studio
+```
+
+### Docker commands
+
+```bash
+# Start PostgreSQL
+docker compose up -d
+
+# Stop containers (data is preserved)
+docker compose down
+
+# Restart PostgreSQL
+docker compose restart postgres
+
+# View database logs
+docker compose logs -f postgres
+
+# Open PostgreSQL shell
+docker exec -it monorepo-postgres psql -U app -d myapp
+```
+
+### Data persistence
+
+PostgreSQL data is stored in a Docker named volume.
+
+Stopping or recreating the container does not delete the database data.
+
+**Warning:** This command removes the database volume and permanently deletes its data:
+
+```bash
+docker compose down -v
+```
+
+For more details, see [`packages/database/README.md`](packages/database/README.md).
+
+## Production deployment
+
+The local Docker PostgreSQL setup is intended for development.
+
+For production, use a managed PostgreSQL service such as:
+
+- AWS RDS
+- Amazon Aurora PostgreSQL
+- Another PostgreSQL-compatible managed database
+
+Configure `DATABASE_URL` and `DIRECT_URL` through your deployment environment or secrets manager.
+
+The application can continue using Prisma Client without changing its database access logic when moving from local PostgreSQL to a managed PostgreSQL instance.
+
+Use `db:deploy` to apply committed migrations during production deployment.
+
+## Adding a shared package
+
+Use Turborepo's workspace generator:
 
 ```bash
 pnpm turbo gen workspace
 ```
 
-Answer the prompts (choose "package", name it `@repo/<name>`, and copy from an existing package such as `@repo/database`), then `pnpm install`.
+Choose `package`, name it `@repo/<name>`, and optionally copy an existing package as a starting point.
 
-Whatever you generate, make sure it:
+New packages should:
 
-- extends the shared configs:
+- Extend shared TypeScript and ESLint configurations.
+- Include `build`, `lint`, and `typecheck` scripts.
+- Be added to application dependencies using workspace references.
 
-  ```json
-  // tsconfig.json
-  { "extends": "@repo/tsconfig/base.json", "compilerOptions": { "outDir": "./dist" } }
-  ```
+Example:
 
-  ```js
-  // eslint.config.mjs
-  import { base } from '@repo/eslint-config/base';
-  export default base;
-  ```
-
-- has `build`, `lint`, and `typecheck` scripts, so Turborepo picks it up in the root pipeline.
-
-Then depend on it from an app with `"@repo/<name>": "workspace:*"`.
+```json
+{
+  "dependencies": {
+    "@repo/<name>": "workspace:*"
+  }
+}
+```
 
 ## Conventions
 
-- **kebab-case** file and folder names; **PascalCase** components/classes; **camelCase** variables/functions.
-- **Named exports everywhere**, except Next.js `page`/`layout`/`loading`/`error` files, which must default-export.
-- **Absolute imports** via path aliases -`@/*` in web, `~/*` in api -never `../../../`.
-- Server/client boundaries in web are explicit: `"use client"` only where interactivity is genuinely needed.
-- Feature code lives in `src/features/<feature>/` (web) and `src/modules/<domain>/` (api); only genuinely shared code moves up.
+- **kebab-case** for file and folder names.
+- **PascalCase** for components and classes.
+- **camelCase** for variables and functions.
+- Prefer named exports, except for Next.js route files that require default exports.
+- Use path aliases instead of deeply nested relative imports.
+  - Web: `@/*`
+  - API: `~/*`
+- Use `"use client"` only when client-side interactivity is required.
+- Keep feature-specific code inside `features/` (web) and `modules/` (API).
+- Move code into shared packages only when it genuinely needs to be reused.
 
 ## Git hooks
 
-Installed automatically by `pnpm install` (Husky):
+Husky installs Git hooks automatically during dependency installation.
 
-- **pre-commit** → `lint-staged`: `eslint --fix` + `prettier --write` on staged files. Each app/package has its own `.lintstagedrc.json` so ESLint resolves the right flat config.
-- **commit-msg** → `commitlint` with [conventional commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, …).
+- **pre-commit:** lint-staged runs ESLint and Prettier on staged files.
+- **commit-msg:** commitlint enforces Conventional Commits.
+
+Examples:
+
+```text
+feat: add authentication
+fix: handle invalid user input
+chore: update dependencies
+refactor: simplify user service
+```
+
+See [Conventional Commits](https://www.conventionalcommits.org/) for the specification.
 
 ## Notes
 
-- The Prisma client is created **lazily** on first property access, so importing `@repo/database` never requires a live database -unit tests, `next build`, and CI lint jobs work without one.
-- `PrismaService` exposes the client as `.client` (`this.prisma.client.user.findMany()`), which keeps the Accelerate-extended type exact without declaration-merging hacks.
-- The API's env is validated by Zod at bootstrap and **fails fast** with a readable message listing every invalid variable.
+- The Prisma Client is created lazily on first use.
+- A shared Prisma singleton is used by the applications through `@repo/database`.
+- `PrismaService` exposes the client through `.client`, for example:
+
+  ```typescript
+  this.prisma.client.user.findMany();
+  ```
+
+- The API validates environment variables with Zod at startup and fails fast when required configuration is invalid.
+- The frontend and backend run as separate applications and communicate through HTTP.
+- PostgreSQL is an independent service managed by Docker Compose.

@@ -19,7 +19,7 @@ export default function Error({
     <main className="mx-auto flex max-w-2xl flex-col items-start gap-6 px-6 py-16">
       <PageHeader
         title="Something went wrong"
-        description="The API request failed. Check that the API is running and that DATABASE_URL points at a real Prisma Postgres database."
+        description="Something went wrong. Check that the API and PostgreSQL database are running and that your environment variables are configured correctly."
       />
       <Button type="button" onClick={reset}>
         Try again
