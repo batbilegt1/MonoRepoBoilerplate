@@ -33,3 +33,15 @@ Thumbs.db
 
 # Misc
 .eslintcache
+
+.env.docker
+!.env.docker.example
+
+# Local database backups
+/backups/
+
+# Production environment secrets
+.env.prod
+
+# Docker image exports
+monorepo-prod-images.tar
