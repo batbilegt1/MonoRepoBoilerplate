@@ -59,6 +59,8 @@ services:
     image: monorepo-web:prod
     container_name: monorepo-prod-web
     restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
     ports:
       - '8080:3000'
     depends_on:

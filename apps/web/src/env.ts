@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
-  NEXT_PUBLIC_API_URL: z.url('NEXT_PUBLIC_API_URL must be a valid URL'),
+  API_INTERNAL_URL: z.url('API_INTERNAL_URL must be a valid URL').default('http://localhost:4000'),
 });
 
 const parsed = envSchema.safeParse({
-  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  API_INTERNAL_URL: process.env.API_INTERNAL_URL,
 });
 
 if (!parsed.success) {

@@ -21,8 +21,6 @@ src/
 
 `src/env.ts` validates env vars with Zod at import time and throws a readable error if one is missing/invalid:
 
-- `NEXT_PUBLIC_API_URL` - base URL of the NestJS API.
-
 `dev`/`build`/`start` load the repo-root `.env` via `dotenv-cli` (Next.js only auto-loads `.env` files from its own app directory, not the monorepo root).
 
 ## The `users` feature

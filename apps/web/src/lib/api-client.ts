@@ -1,3 +1,4 @@
+import 'server-only';
 import { env } from '@/env';
 import { ApiError, type ApiErrorBody } from '@/types/api';
 
@@ -8,7 +9,7 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 async function request<TResponse>(path: string, options: RequestOptions = {}): Promise<TResponse> {
   const { body, headers, ...rest } = options;
 
-  const response = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+  const response = await fetch(`${env.API_INTERNAL_URL}/api${path}`, {
     ...rest,
     headers: {
       'Content-Type': 'application/json',

@@ -7,6 +7,7 @@ import type { Env } from './config/env.schema';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  app.setGlobalPrefix('api');
   const config = app.get(ConfigService<Env, true>);
 
   app.useGlobalPipes(
@@ -29,8 +30,9 @@ async function bootstrap(): Promise<void> {
     .setVersion('0.1.0')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
-
+  SwaggerModule.setup('docs', app, document, {
+    useGlobalPrefix: true,
+  });
   const port = config.get('PORT', { infer: true });
   await app.listen(port);
   Logger.log(`API listening on http://localhost:${port}`, 'Bootstrap');

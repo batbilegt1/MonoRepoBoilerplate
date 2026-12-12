@@ -13,8 +13,8 @@ export async function UserList() {
     // server-rendered HTML stuck on the loading fallback until hydration.
     return (
       <p className="text-destructive text-sm">
-        Could not reach the API. Is it running on {process.env.NEXT_PUBLIC_API_URL}, and is whether
-        the PostgreSQL database is running and DATABASE_URL is configured correctly?
+        Could not reach the API. Please check whether the API and PostgreSQL database are running
+        correctly.
       </p>
     );
   }
