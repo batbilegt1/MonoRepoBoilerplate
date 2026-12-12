@@ -151,6 +151,24 @@ jobs:
                -f /home/ubuntu/compose.prod.yaml \
                up -d --force-recreate api web
 
+             for i in \$(seq 1 40); do
+               API_STATUS=\$(sudo docker inspect --format '{{.State.Health.Status}}' monorepo-prod-api)
+               WEB_STATUS=\$(sudo docker inspect --format '{{.State.Health.Status}}' monorepo-prod-web)
+
+               if [ "\$API_STATUS" = "healthy" ] && [ "\$WEB_STATUS" = "healthy" ]; then
+                 echo "API and Web are healthy"
+                 break
+               fi
+
+               if [ "\$API_STATUS" = "unhealthy" ] || [ "\$WEB_STATUS" = "unhealthy" ] || [ "\$i" -eq 40 ]; then
+                 echo "Deployment health check failed"
+                 sudo docker compose -f /home/ubuntu/compose.prod.yaml ps
+                 exit 1
+               fi
+
+               sleep 5
+             done
+
              sudo docker compose \
                -f /home/ubuntu/compose.prod.yaml ps"
 
