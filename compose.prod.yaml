@@ -16,7 +16,7 @@ services:
       retries: 5
 
   migrate:
-    image: monorepo-api-migrator:prod
+    image: ghcr.io/batbilegt1/monorepo-api-migrator:${IMAGE_TAG:-latest}
     env_file:
       - .env.prod
     working_dir: /app
@@ -32,7 +32,7 @@ services:
     restart: 'no'
 
   api:
-    image: monorepo-api:prod
+    image: ghcr.io/batbilegt1/monorepo-api:${IMAGE_TAG:-latest}
     container_name: monorepo-prod-api
     restart: unless-stopped
     env_file:
@@ -56,7 +56,7 @@ services:
       start_period: 20s
 
   web:
-    image: monorepo-web:prod
+    image: ghcr.io/batbilegt1/monorepo-web:${IMAGE_TAG:-latest}
     container_name: monorepo-prod-web
     restart: unless-stopped
     environment:

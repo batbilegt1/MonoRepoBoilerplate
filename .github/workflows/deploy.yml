@@ -1,4 +1,4 @@
-name: Build and Publish Docker Images
+name: Build, Publish and Deploy
 
 on:
   workflow_run:
@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
   packages: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -69,3 +73,87 @@ jobs:
           tags: |
             ghcr.io/${{ env.OWNER }}/monorepo-web:latest
             ghcr.io/${{ env.OWNER }}/monorepo-web:${{ github.event.workflow_run.head_sha }}
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set deployment variables
+        run: echo "IMAGE_TAG=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_ENV"
+
+      - name: Configure SSH
+        env:
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/deploy_key"
+          chmod 600 "$RUNNER_TEMP/deploy_key"
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload production Compose file
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          set -euo pipefail
+          scp -i "$RUNNER_TEMP/deploy_key" \
+            -o IdentitiesOnly=yes \
+            compose.prod.yaml \
+            "$EC2_USER@$EC2_HOST:/home/ubuntu/compose.prod.yaml.new"
+
+      - name: Validate uploaded Compose file
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          ssh -i "$RUNNER_TEMP/deploy_key" \
+            -o IdentitiesOnly=yes \
+            "$EC2_USER@$EC2_HOST" \
+            "sudo env IMAGE_TAG=$IMAGE_TAG docker compose \
+              -f /home/ubuntu/compose.prod.yaml.new config --quiet"
+
+      - name: Deploy to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          ssh -i "$RUNNER_TEMP/deploy_key" \
+            -o IdentitiesOnly=yes \
+            "$EC2_USER@$EC2_HOST" \
+            "set -e
+             cd /home/ubuntu
+
+             cp compose.prod.yaml compose.prod.yaml.backup
+             mv compose.prod.yaml.new compose.prod.yaml
+
+             sudo env IMAGE_TAG=$IMAGE_TAG docker compose \
+               -f /home/ubuntu/compose.prod.yaml pull migrate api web
+
+             sudo env IMAGE_TAG=$IMAGE_TAG docker compose \
+               -f /home/ubuntu/compose.prod.yaml \
+               up --abort-on-container-exit \
+               --exit-code-from migrate --force-recreate migrate
+
+             sudo env IMAGE_TAG=$IMAGE_TAG docker compose \
+               -f /home/ubuntu/compose.prod.yaml \
+               up -d --force-recreate api web
+
+             sudo docker compose \
+               -f /home/ubuntu/compose.prod.yaml ps"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key"
